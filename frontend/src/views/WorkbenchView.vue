@@ -15,6 +15,19 @@
       </div>
     </header>
 
+    <div v-if="meta.key === 'gear'" class="gear-context" data-testid="gear-context">
+      <RouterLink class="btn primary gear-context__link" to="/handover" data-testid="goto-handover">
+        车辆换班核验 · B18 接班签收
+      </RouterLink>
+      <span class="gear-context__hint">
+        共用手机当前使用人在页面顶部切换；车辆权限按车核对：V18 接管后旧班新办会被越权拒绝，B18 不授予 V19 权限。
+      </span>
+    </div>
+
+    <div v-if="errorMessage" class="page-error-banner" data-testid="page-error" role="alert">
+      {{ errorMessage }}
+    </div>
+
     <div class="stat-row">
       <article v-for="item in stats" :key="item.label" class="stat-card">
         <span class="stat-label">{{ item.label }}</span>
@@ -42,6 +55,7 @@
         <tr>
           <th v-for="column in meta.fields" :key="column">{{ column }}</th>
           <th>当前状态</th>
+          <th v-if="meta.key === 'gear'">换班核验</th>
           <th>可执行动作</th>
         </tr>
       </thead>
@@ -49,6 +63,13 @@
         <tr v-for="row in rows" :key="String(row.id)" :data-testid="`row-${row.id}`" :data-status="String(row.status)">
           <td v-for="column in meta.fields" :key="column">{{ row[column] ?? '—' }}</td>
           <td>{{ row.status }}</td>
+          <td v-if="meta.key === 'gear'" class="gear-trace" :data-testid="`row-trace-${row.id}`">
+            <div>办理号：{{ row['办理号'] || '—' }}<span v-if="row['号码版本']">（{{ row['号码版本'] }}）</span></div>
+            <div>确认人：{{ row['确认人'] ? `${row['确认人']}（${row['确认人班段']}）` : '待确认' }}</div>
+            <div>班段：{{ row['确认人班段'] || row['原责任班段'] || '—' }}</div>
+            <div>回执：{{ row['原始回执号'] || '—' }}<span v-if="row['回执状态']">（{{ row['回执状态'] }}）</span></div>
+            <div v-if="row['接管签条号']">签条：{{ row['接管签条号'] }}</div>
+          </td>
           <td class="row-actions">
             <button
               v-for="action in meta.actions"
@@ -63,7 +84,7 @@
           </td>
         </tr>
         <tr v-if="!rows.length">
-          <td :colspan="meta.fields.length + 2" class="empty-state">
+          <td :colspan="meta.fields.length + (meta.key === 'gear' ? 3 : 2)" class="empty-state">
             暂无{{ meta.name }}数据，可先登记{{ meta.entity }}
           </td>
         </tr>
@@ -77,6 +98,7 @@
           <span>{{ field }}</span>
           <input v-model="createValues[field]" :data-testid="`create-${field}`" :required="meta.fields.slice(0, 3).includes(field)" />
         </label>
+        <p v-if="errorMessage" class="error-text create-error" data-testid="create-error" role="alert">{{ errorMessage }}</p>
         <div class="page-actions">
           <button class="btn" type="button" @click="showCreate = false">取消</button>
           <button class="btn primary" data-testid="submit-create" type="submit" :disabled="creating">
@@ -88,7 +110,7 @@
 
     <footer class="page-foot">
       <span>共 {{ total }} 条{{ meta.name }}记录</span>
-      <span v-if="errorMessage" class="error-text">{{ errorMessage }}</span>
+      <span v-if="errorMessage" class="error-text" data-testid="error-message">{{ errorMessage }}</span>
     </footer>
   </section>
 </template>
@@ -192,3 +214,49 @@ async function reload() {
 
 onMounted(reload)
 </script>
+
+<style scoped>
+.gear-context {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 4px 0 14px;
+}
+.gear-context__link {
+  text-decoration: none;
+  white-space: nowrap;
+}
+.gear-context__hint {
+  font-size: 12px;
+  color: var(--muted, #50665e);
+  line-height: 1.6;
+  flex-basis: 100%;
+}
+.page-error-banner {
+  background: #fdecea;
+  border: 1px solid #e0a39d;
+  color: #b42318;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: 1.7;
+  margin-bottom: 12px;
+  font-weight: 600;
+}
+.create-error {
+  margin: 4px 0 8px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.gear-trace {
+  font-size: 12px;
+  line-height: 1.7;
+  color: #344e40;
+  white-space: normal;
+  min-width: 15em;
+}
+.gear-trace span {
+  color: var(--muted, #50665e);
+}
+</style>

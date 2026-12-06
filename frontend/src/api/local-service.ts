@@ -2,6 +2,12 @@ import { MODULE_BY_KEY } from '@/data/modules'
 import { allRows, listRows, resetRows, saveRows } from '@/data/local-store'
 import type { ActionResult, EntryRow, ModuleMeta, OverviewResult, PageResult } from '@/data/types'
 import { domainFor } from '@/domain'
+import {
+  authorizeGearAction,
+  authorizeGearCreate,
+  enrichGearAction,
+  stampGearCreateEntry,
+} from './handover-service'
 
 // 会写进数据的「往回走」动作：命中就把这条记录标成异常态，看板上能一眼看出来。
 const NEGATIVE_ACTIONS = ['撤回', '撤销', '作废', '拒绝', '驳回', '停用', '忽略', '下线', '回滚']
@@ -35,6 +41,13 @@ export function createEntry(key: string, values: Record<string, string>): Action
   if (missing.length) {
     return { ok: false, message: `缺少必填字段：${missing.join('、')}` }
   }
+  // 车辆检查的新开/新办必须通过按车核对的接班授权（旧班越权、仅查看者一律拦截）。
+  if (key === 'gear') {
+    const decision = authorizeGearCreate(values)
+    if (!decision.ok) {
+      return { ok: false, message: decision.message }
+    }
+  }
   const rows = listRows(key)
   const id = Math.max(0, ...rows.map((row) => Number(row.id) || 0)) + 1
   const entry: EntryRow = {
@@ -43,6 +56,9 @@ export function createEntry(key: string, values: Record<string, string>): Action
     status: meta.statuses[0],
     pending: true,
     abnormal: false,
+  }
+  if (key === 'gear') {
+    stampGearCreateEntry(entry)
   }
   saveRows(key, [...rows, entry])
   return { ok: true, message: `${meta.entity}已登记` }
@@ -66,6 +82,13 @@ export function runAction(key: string, id: number, action: string): ActionResult
       return { ok: false, message: hold.message }
     }
   }
+  // 车辆检查的后续动作逐次校验：现持有人在本班段的资格 + 按车接管归属。
+  if (key === 'gear') {
+    const decision = authorizeGearAction(rows[index], action)
+    if (!decision.ok) {
+      return { ok: false, message: decision.message }
+    }
+  }
   const lastStatus = meta.statuses[meta.statuses.length - 1]
   const updated: EntryRow = {
     ...rows[index],
@@ -73,10 +96,14 @@ export function runAction(key: string, id: number, action: string): ActionResult
     pending: target !== lastStatus && target !== '已确认',
     abnormal: NEGATIVE_ACTIONS.some((verb) => action.startsWith(verb)),
   }
+  let gearSuffix = ''
+  if (key === 'gear') {
+    gearSuffix = enrichGearAction(rows[index], updated, action, rows)
+  }
   const next = [...rows]
   next[index] = updated
   saveRows(key, next)
-  return { ok: true, message: `${meta.entity}已${action}，当前状态「${target}」` }
+  return { ok: true, message: `${meta.entity}已${action}，当前状态「${target}」${gearSuffix}` }
 }
 
 export function resetModule(key: string): PageResult {

@@ -1,6 +1,8 @@
 import type { EntryRow } from './types'
+import { SCENARIO_GEAR_ROWS, SCENARIO_TEAM_ROWS } from '@/domain/handover'
 
 // 示例数据：首次打开时播种，之后浏览器里的改动优先，重置才会回到这份。
+// V18/V19 车辆换班核验情景行由 domain/handover.ts 统一维护，追加在通用示例之后。
 export const SEED_ROWS: Record<string, EntryRow[]> = {
   "mission": [
     {
@@ -76,7 +78,8 @@ export const SEED_ROWS: Record<string, EntryRow[]> = {
       "车辆编号": "TEAM-0003",
       "负责人": "出动班组样例3",
       "附注": "出动班组样例3"
-    }
+    },
+    ...SCENARIO_TEAM_ROWS
   ],
   "casualty": [
     {
@@ -532,7 +535,8 @@ export const SEED_ROWS: Record<string, EntryRow[]> = {
       "里程读数": "车辆检查样例3",
       "负责人": "车辆检查样例3",
       "附注": "车辆检查样例3"
-    }
+    },
+    ...SCENARIO_GEAR_ROWS
   ],
   "medkit": [
     {
